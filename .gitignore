@@ -1,0 +1,13 @@
+.tools/
+build/
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.p12
+*.pass
+local.properties
+node_modules/
+.idea/
+*.db*
+*.backup.json
