@@ -1,6 +1,6 @@
-# 柚子记账
+# ECList
 
-为 Android 9 及以上手机打造的本地记账应用。适配 iQOO Neo9S Pro 的竖屏体验。
+为 Android 9 及以上手机打造的本地记账应用，开发者为 Evrain。适配 iQOO Neo9S Pro 的竖屏体验。
 
 **目前已完成** 手工收支、医疗与日常消费分类、微信支付宝银行卡账户和余额、自动计算余额、月支出概览、分类环图与占比、近七日柱状图、账单更正和删除、收支通知识别与待确认。
 
@@ -19,11 +19,11 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 ## GitHub
 
-仓库地址 https://github.com/Ev-rain/ECList 。用有写入权限的 GitHub 账号登录后运行 `git push -u origin main`。首次提交在源代码目录已创建。
+仓库地址 https://github.com/Ev-rain/ECList 。在 PowerShell 中运行 `gh auth login -h github.com -p https -w`，选择使用浏览器登录。将终端显示的一次性验证码输入 GitHub 设备登录页面，登录有仓库写入权限的账号，并确认授权 Codex 或 Git Credential Manager。网页提示完成后回到 PowerShell，运行 `gh auth status` 确认已登录，再在项目目录运行 `git push -u origin main`。设备码只在 GitHub 官方页面输入，不要发给别人。
 
 ## 手动安装
 
-将 `dist/ECList.apk` 传到手机并打开，允许安装此来源的应用。进入「账户」→「自动记账设置」，进入安卓「通知使用权」开启「柚子记账 · 支付识别」。iQOO 系统也可在系统设置搜索「通知使用权」。请同时允许本应用发送通知。
+将 `dist/ECList.apk` 传到手机并打开，允许安装此来源的应用。进入「账户」→「自动记账设置」，进入安卓「通知使用权」开启「ECList · 支付识别」。iQOO 系统也可在系统设置搜索「通知使用权」。请同时允许本应用发送通知。
 
 ## 支持范围
 

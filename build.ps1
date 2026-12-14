@@ -33,7 +33,7 @@ $key = "$folder/release.p12"
 $pass = "$folder/release.pass"
 if (!(Test-Path $key)) {
   [IO.File]::WriteAllText($pass,[Guid]::NewGuid().ToString('N'))
-  Invoke-Checked keytool @('-genkeypair','-alias','yuzu','-keystore',$key,'-storetype','PKCS12','-storepass:file',$pass,'-keyalg','RSA','-keysize','3072','-validity','12000','-dname','CN=ECList')
+  Invoke-Checked keytool @('-genkeypair','-alias','yuzu','-keystore',$key,'-storetype','PKCS12','-storepass:file',$pass,'-keyalg','RSA','-keysize','3072','-validity','12000','-dname','CN=Evrain, OU=ECList')
 }
 Invoke-Checked java @('-jar',"$bt/lib/apksigner.jar",'sign','--ks',$key,'--ks-pass',"file:$pass",'--v4-signing-enabled','false','--out','dist/ECList.apk',"$out/aligned.apk")
 Invoke-Checked java @('-jar',"$bt/lib/apksigner.jar",'verify','--verbose','dist/ECList.apk')
