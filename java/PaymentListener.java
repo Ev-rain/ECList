@@ -29,9 +29,10 @@ public class PaymentListener extends NotificationListenerService {
    String body=String.valueOf(extras.getCharSequence(Notification.EXTRA_TEXT,""));
    String source=(title+" "+body).replace(",","").replace("，","");
    if(source.length()>700||has(source,"红包","转账给","收款到账","退款","已到账"))return;
-   Matcher matcher=Pattern.compile("([0-9]{1,8}(?:\\.[0-9]{1,2})?)").matcher(source);
+   if(!has(source,"支付","付款","消费","扣款","支出","收入","收款","到账"))return;
+   Matcher matcher=Pattern.compile("(?:[¥￥]\\s*|人民币\\s*|CNY\\s*|RMB\\s*|(?:支付|付款|消费|扣款|支出)\\s*(?:金额)?\\s*[¥￥]?\\s*)([0-9]{1,8}(?:\\.[0-9]{1,2})?)|([0-9]{1,8}(?:\\.[0-9]{1,2})?)\\s*元").matcher(source);
    if(!matcher.find())return;
-   double amount=Double.parseDouble(matcher.group(1));
+   double amount=Double.parseDouble(matcher.group(1)!=null?matcher.group(1):matcher.group(2));
    if(amount<=0||amount>10000000)return;
    long when=status.getPostTime(), minute=when/60000;
    String account=wx?"微信钱包":ali?"支付宝":"招商银行";
