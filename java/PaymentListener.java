@@ -1,56 +1,114 @@
 package cn.eclist.yuzu;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.os.Build;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
-import android.app.*;
-import android.content.Intent;
-import android.os.*;
-import java.util.regex.*;
-import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
 public class PaymentListener extends NotificationListenerService {
- static boolean has(String s,String...keys){for(String k:keys)if(s.contains(k))return true;return false;}
- void tell(String kind,double amount,String category,long when){
-  Intent intent=new Intent(this,MainActivity.class);
-  intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
-  PendingIntent pi=PendingIntent.getActivity(this,(int)(when&0x7fffffff),intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-  NotificationManager manager=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
-  if(Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(new NotificationChannel("payment_import","自动识别待确认",NotificationManager.IMPORTANCE_DEFAULT));
-  Notification.Builder b=new Notification.Builder(this);
-  if(Build.VERSION.SDK_INT>=26)b.setChannelId("payment_import");
-  manager.notify((int)(when&0x7fffffff),b.setSmallIcon(android.R.drawable.ic_menu_info_details).setContentTitle("识别到一笔"+kind).setContentText(String.format(Locale.CHINA,"%s · ¥%.2f · 点按确认账户",category,amount)).setContentIntent(pi).setAutoCancel(true).build());
- }
- @Override public void onNotificationPosted(StatusBarNotification status){
-  try{
-   String pkg=status.getPackageName(),lower=pkg.toLowerCase(Locale.ROOT);
-   boolean wx=lower.contains("tencent.mm"),ali=lower.contains("alipay");
-   boolean bank=lower.contains("unionpay")||lower.contains("bank")||lower.contains("cmbchina")||lower.contains("icbc")||lower.contains("ccb")||lower.contains("abchina")||lower.contains("pingan")||lower.contains("citic")||lower.contains("bankcomm")||lower.contains("spdb");
-   if(!wx&&!ali&&!bank)return;
-   Notification notification=status.getNotification();if(notification==null||notification.extras==null)return;
-   Bundle extras=notification.extras;
-   String title=String.valueOf(extras.getCharSequence(Notification.EXTRA_TITLE,""));
-   String body=String.valueOf(extras.getCharSequence(Notification.EXTRA_TEXT,""));
-   String source=(title+" "+body).replace(",","").replace("，","");
-   if(source.length()>700||has(source,"红包","转账给","收款到账","退款","已到账"))return;
-   if(!has(source,"支付","付款","消费","扣款","支出","收入","收款","到账"))return;
-   Matcher matcher=Pattern.compile("(?:[¥￥]\\s*|人民币\\s*|CNY\\s*|RMB\\s*|(?:支付|付款|消费|扣款|支出)\\s*(?:金额)?\\s*[¥￥]?\\s*)([0-9]{1,8}(?:\\.[0-9]{1,2})?)|([0-9]{1,8}(?:\\.[0-9]{1,2})?)\\s*元").matcher(source);
-   if(!matcher.find())return;
-   double amount=Double.parseDouble(matcher.group(1)!=null?matcher.group(1):matcher.group(2));
-   if(amount<=0||amount>10000000)return;
-   long when=status.getPostTime(), interval=when/30000;
-   String account=ali?"支付宝":wx?"微信钱包":"招商银行";
-   android.content.SharedPreferences seen=getSharedPreferences("payment_notification_dedup",0);
-   long token=(interval<<17)^((long)(amount*100))^((long)source.hashCode()<<16);
-   if(seen.getLong(account,0)==token)return;
-   seen.edit().putLong(account,token).apply();
-   String kind=has(source,"收入","收款","到账")?"收入":"支出";
-   String category=has(source,"医院","药","诊所","挂号","医疗","药店")?"医疗":
-      has(source,"地铁","打车","滴滴","公交","加油","高铁","铁路")?"交通":
-      has(source,"奶茶","咖啡","餐","饭","外卖","食","面包")?"饮食":
-      has(source,"水电","房租","物业")?"住房":
-      has(source,"淘宝","京东","拼多多","商店","超市")?"购物":"其他";
-   Store store=new Store(this);
-   if(!store.accounts().containsKey(account)){LinkedHashMap<String,Double> accounts=store.accounts();if(accounts.isEmpty())return;account=accounts.keySet().iterator().next();}
-   store.add(amount,kind,category,account,source.substring(0,Math.min(100,source.length())),when,true);
-   tell(kind,amount,category,when);
-  }catch(Exception ignored){}
- }
+    @Override public void onNotificationPosted(StatusBarNotification status) {
+        try {
+            Notification notification = status.getNotification();
+            if (notification == null || notification.extras == null) return;
+            CharSequence titleValue = notification.extras.getCharSequence(Notification.EXTRA_TITLE);
+            CharSequence textValue = notification.extras.getCharSequence(Notification.EXTRA_TEXT);
+            CharSequence bigValue = notification.extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
+            CharSequence tickerValue = notification.tickerText;
+            String title = titleValue == null ? "" : titleValue.toString();
+            String text = textValue == null ? "" : textValue.toString();
+            String bigText = bigValue == null ? "" : bigValue.toString();
+            String ticker = tickerValue == null ? "" : tickerValue.toString();
+
+            PaymentParser.Parsed parsed = PaymentParser.parse(status.getPackageName(), title, text, bigText, ticker);
+            if (parsed == null) return;
+
+            Store store = new Store(this);
+            String account = resolveAccount(store.accounts(), parsed.accountHint);
+            if (account == null) return;
+            String signature = String.join("|", status.getPackageName(), String.valueOf(status.getUserId()),
+                status.getKey(), String.valueOf(status.getPostTime()), title, text, bigText);
+            String sourceId = UUID.nameUUIDFromBytes(signature.getBytes(StandardCharsets.UTF_8)).toString();
+            long id = store.addRecognized(parsed.amount, parsed.kind, parsed.category, account, parsed.note,
+                status.getPostTime(), sourceId);
+            if (id > 0) notifyForConfirmation(id, parsed);
+        } catch (RuntimeException ignored) {
+            // Malformed or unsupported notification content is ignored on-device.
+        }
+    }
+
+    private String resolveAccount(Map<String,Double> accounts, String hint) {
+        if (accounts.isEmpty()) return "请选择账户";
+        if (accounts.containsKey(hint)) return hint;
+        ArrayList<String> bankMatches = new ArrayList<>();
+        for (String name : accounts.keySet()) {
+            if (hint.equals("微信钱包") && (name.contains("微信") || name.contains("零钱"))) return name;
+            if (hint.equals("支付宝") && (name.contains("支付宝") || name.contains("余额宝"))) return name;
+            if (isBankAccount(name)) {
+                if (hint.equals("银行卡")) bankMatches.add(name);
+                else if (sameBank(name, hint)) return name;
+            }
+        }
+        if (hint.equals("银行卡") && bankMatches.size() == 1) return bankMatches.get(0);
+        return "请选择账户";
+    }
+
+    private boolean isBankAccount(String name) {
+        return name.contains("银行") || name.contains("银行卡") || name.contains("信用卡") ||
+            name.contains("工行") || name.contains("建行") || name.contains("农行") || name.contains("中行") ||
+            name.contains("招行") || name.contains("交行") || name.contains("平安");
+    }
+
+    private boolean sameBank(String account, String bank) {
+        String[][] aliases = {
+            {"招商银行", "招商", "招行"}, {"工商银行", "工商", "工行"},
+            {"建设银行", "建设", "建行"}, {"农业银行", "农业", "农行"},
+            {"中国银行", "中行"}, {"平安银行", "平安"},
+            {"交通银行", "交通", "交行"}, {"中信银行", "中信"},
+            {"浦发银行", "浦发"}, {"邮储银行", "邮政储蓄", "邮储"},
+            {"兴业银行", "兴业"}, {"民生银行", "民生"}, {"光大银行", "光大"},
+            {"广发银行", "广发"}, {"华夏银行", "华夏"}
+        };
+        for (String[] group : aliases) {
+            boolean bankMatches = false, accountMatches = false;
+            for (String alias : group) {
+                if (bank.contains(alias)) bankMatches = true;
+                if (account.contains(alias)) accountMatches = true;
+            }
+            if (bankMatches && accountMatches) return true;
+        }
+        return account.contains(bank) || bank.contains(account) && account.length() >= 3;
+    }
+
+    private void notifyForConfirmation(long id, PaymentParser.Parsed parsed) {
+        NotificationManager manager = (NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+        if (manager == null) return;
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(new NotificationChannel(
+                "payment_import", "自动识别待确认", NotificationManager.IMPORTANCE_DEFAULT));
+        }
+        Intent intent = new Intent(this, MainActivity.class);
+        intent.putExtra(MainActivity.EXTRA_RECOGNIZED_TRANSACTION_ID, id);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent action = PendingIntent.getActivity(this, (int)(id & 0x7fffffff), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder builder = new Notification.Builder(this)
+            .setSmallIcon(android.R.drawable.ic_menu_info_details)
+            .setContentTitle("识别到一笔" + parsed.kind)
+            .setContentText(parsed.amount > 0
+                ? parsed.category + " · ¥" + String.format(Locale.CHINA, "%.2f", parsed.amount) + " · 点按核对"
+                : parsed.category + " · 金额待补 · 点按填写")
+            .setContentIntent(action)
+            .setAutoCancel(true);
+        if (Build.VERSION.SDK_INT >= 26) builder.setChannelId("payment_import");
+        manager.notify((int)(id & 0x7fffffff), builder.build());
+    }
 }
