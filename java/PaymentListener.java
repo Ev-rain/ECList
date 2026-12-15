@@ -28,10 +28,17 @@ public class PaymentListener extends NotificationListenerService {
             CharSequence titleValue = notification.extras.getCharSequence(Notification.EXTRA_TITLE);
             CharSequence textValue = notification.extras.getCharSequence(Notification.EXTRA_TEXT);
             CharSequence bigValue = notification.extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
+            CharSequence summaryValue = notification.extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT);
+            CharSequence subTextValue = notification.extras.getCharSequence(Notification.EXTRA_SUB_TEXT);
+            CharSequence[] lines = notification.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
             CharSequence tickerValue = notification.tickerText;
             String title = titleValue == null ? "" : titleValue.toString();
             String text = textValue == null ? "" : textValue.toString();
-            String bigText = bigValue == null ? "" : bigValue.toString();
+            StringBuilder expanded = new StringBuilder(bigValue == null ? "" : bigValue.toString());
+            if (summaryValue != null) expanded.append(' ').append(summaryValue);
+            if (subTextValue != null) expanded.append(' ').append(subTextValue);
+            if (lines != null) for (CharSequence line : lines) if (line != null) expanded.append(' ').append(line);
+            String bigText = expanded.toString();
             String ticker = tickerValue == null ? "" : tickerValue.toString();
 
             PaymentParser.Parsed parsed = PaymentParser.parse(status.getPackageName(), title, text, bigText, ticker);

@@ -146,13 +146,15 @@ final class PaymentParser {
     }
 
     private static boolean isBankPackage(String pkg) {
-        return pkg.contains("unionpay") || pkg.contains("cmbchina") || pkg.contains("icbc") ||
+        return pkg.contains("chinamworld") || pkg.contains("bankofchina") || pkg.startsWith("com.boc") ||
+            pkg.contains("unionpay") || pkg.contains("cmbchina") || pkg.contains("icbc") ||
             pkg.contains("ccb") || pkg.contains("abchina") || pkg.contains("pingan") ||
             pkg.contains("citic") || pkg.contains("bankcomm") || pkg.contains("spdb") ||
             pkg.contains("bank");
     }
 
     private static String bankName(String pkg) {
+        if (pkg.contains("chinamworld") || pkg.contains("bankofchina") || pkg.startsWith("com.boc")) return "中国银行";
         if (pkg.contains("cmbchina")) return "招商银行";
         if (pkg.contains("icbc")) return "工商银行";
         if (pkg.contains("ccb")) return "建设银行";

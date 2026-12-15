@@ -149,7 +149,7 @@ public class MainActivity extends Activity{
   boolean editing=old!=null;boolean pendingEditing=editing&&(int)num(old,"pending")==1;
   String[] kinds={"支出","收入"};final String[] kind={editing?String.valueOf(old.get("kind")):"支出"};
   final String[] category={editing?String.valueOf(old.get("cat")):preset!=null?preset:"饮食"};
-  LinkedHashMap<String,Double> balances=db.accounts();String[] names=balances.keySet().toArray(new String[0]);
+  LinkedHashMap<String,Double> balances=db.accountsByRecentUse();String[] names=balances.keySet().toArray(new String[0]);
   final String[] account={editing?String.valueOf(old.get("account")):names.length>0?names[0]:"现金"};
   Dialog dialog=new Dialog(this);dialog.setCancelable(true);dialog.setCanceledOnTouchOutside(true);
   FrameLayout outside=new FrameLayout(this);outside.setBackgroundColor(Color.TRANSPARENT);outside.setPadding(dp(12),0,dp(12),dp(10));outside.setClipChildren(false);
