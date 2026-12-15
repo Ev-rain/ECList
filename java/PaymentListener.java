@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.ComponentName;
 import android.os.Build;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -15,6 +16,11 @@ import java.util.Map;
 import java.util.UUID;
 
 public class PaymentListener extends NotificationListenerService {
+    @Override public void onListenerDisconnected() {
+        super.onListenerDisconnected();
+        requestRebind(new ComponentName(getPackageName(), PaymentListener.class.getName()));
+    }
+
     @Override public void onNotificationPosted(StatusBarNotification status) {
         try {
             Notification notification = status.getNotification();
