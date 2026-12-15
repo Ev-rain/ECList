@@ -13,15 +13,16 @@ public class PaymentListener extends NotificationListenerService {
   intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
   PendingIntent pi=PendingIntent.getActivity(this,(int)(when&0x7fffffff),intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   NotificationManager manager=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
-  if(Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(new NotificationChannel("payment_import","Pending payments",NotificationManager.IMPORTANCE_DEFAULT));
+  if(Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(new NotificationChannel("payment_import","自动识别待确认",NotificationManager.IMPORTANCE_DEFAULT));
   Notification.Builder b=new Notification.Builder(this);
   if(Build.VERSION.SDK_INT>=26)b.setChannelId("payment_import");
-  manager.notify((int)(when&0x7fffffff),b.setSmallIcon(android.R.drawable.ic_menu_info_details).setContentTitle("Payment detected").setContentText(String.format(Locale.US,"%.2f · %s · tap to review",amount,category)).setContentIntent(pi).setAutoCancel(true).build());
+  manager.notify((int)(when&0x7fffffff),b.setSmallIcon(android.R.drawable.ic_menu_info_details).setContentTitle("识别到一笔"+kind).setContentText(String.format(Locale.CHINA,"%s · ¥%.2f · 点按确认账户",category,amount)).setContentIntent(pi).setAutoCancel(true).build());
  }
  @Override public void onNotificationPosted(StatusBarNotification status){
   try{
-   String pkg=status.getPackageName();
-   boolean wx=pkg.contains("tencent.mm"),ali=pkg.contains("alipay"),bank=pkg.matches(".*(bank|unionpay).*");
+   String pkg=status.getPackageName(),lower=pkg.toLowerCase(Locale.ROOT);
+   boolean wx=lower.contains("tencent.mm"),ali=lower.contains("alipay");
+   boolean bank=lower.contains("unionpay")||lower.contains("bank")||lower.contains("cmbchina")||lower.contains("icbc")||lower.contains("ccb")||lower.contains("abchina")||lower.contains("pingan")||lower.contains("citic")||lower.contains("bankcomm")||lower.contains("spdb");
    if(!wx&&!ali&&!bank)return;
    Notification notification=status.getNotification();if(notification==null||notification.extras==null)return;
    Bundle extras=notification.extras;
@@ -34,10 +35,10 @@ public class PaymentListener extends NotificationListenerService {
    if(!matcher.find())return;
    double amount=Double.parseDouble(matcher.group(1)!=null?matcher.group(1):matcher.group(2));
    if(amount<=0||amount>10000000)return;
-   long when=status.getPostTime(), minute=when/60000;
-   String account=wx?"微信钱包":ali?"支付宝":"招商银行";
+   long when=status.getPostTime(), interval=when/30000;
+   String account=ali?"支付宝":wx?"微信钱包":"招商银行";
    android.content.SharedPreferences seen=getSharedPreferences("payment_notification_dedup",0);
-   long token=(minute<<17)^((long)(amount*100));
+   long token=(interval<<17)^((long)(amount*100))^((long)source.hashCode()<<16);
    if(seen.getLong(account,0)==token)return;
    seen.edit().putLong(account,token).apply();
    String kind=has(source,"收入","收款","到账")?"收入":"支出";
